@@ -26,15 +26,24 @@ fun closeHint(state: GameState): String {
     return "Artık kart çekilmez, katı kurallar geçerli. 66'ya ulaşamazsan ${state.botName} $penalty puan alır."
 }
 
-/** Elde birikmiş puan; söylenen evlilik ilk el alınana kadar ayrıca gösterilir. */
-fun myPointsText(state: GameState): String {
-    val pending = if (state.tricksWon[HUMAN_SEAT] == 0) state.marriagePoints[HUMAN_SEAT] else 0
-    val base = "${state.score(HUMAN_SEAT)}"
+/** Oyuncunun elde birikmiş puanı; söylenen evlilik ilk el alınana kadar ayrıca gösterilir. */
+fun pointsText(state: GameState, seat: Int): String {
+    val pending = if (state.tricksWon[seat] == 0) state.marriagePoints[seat] else 0
+    val base = "${state.score(seat)}"
     return if (pending > 0) "$base (+$pending)" else base
 }
 
-/** Masada beliren duyuru balonu: kim, ne oldu, kaç puan. */
-data class Announcement(val seat: Int, val title: String, val points: Int?, val suit: Suit?)
+/**
+ * Masada beliren duyuru balonu: kim, ne oldu, kaç puan.
+ * [exchange]: koz 9'u değişiminde verilen 9 ve alınan kart; ikisi de balonda görünür.
+ */
+data class Announcement(
+    val seat: Int,
+    val title: String,
+    val points: Int?,
+    val suit: Suit?,
+    val exchange: Pair<Card, Card>? = null,
+)
 
 fun announcement(state: GameState): Announcement? {
     val note = state.note ?: return null
@@ -46,7 +55,9 @@ fun announcement(state: GameState): Announcement? {
         NoteKind.CLOSED -> if (you) "Desteyi kapattın" else "$name desteyi kapattı"
     }
     val points = if (note.kind == NoteKind.MARRIAGE) note.points else null
-    return Announcement(note.seat, title, points, note.suit)
+    val taken = note.card
+    val exchange = if (note.kind == NoteKind.EXCHANGE && taken != null) Card(state.trump, RANK_NINE) to taken else null
+    return Announcement(note.seat, title, points, note.suit, exchange)
 }
 
 /** Geçersiz karta dokununca kısa uyarı. */

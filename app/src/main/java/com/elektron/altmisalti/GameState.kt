@@ -16,7 +16,8 @@ val BOT_NAMES = listOf(
 /** Masada duyurulan son olay; bir sonraki el toplanınca silinir. */
 enum class NoteKind { MARRIAGE, EXCHANGE, CLOSED }
 
-data class Note(val seat: Int, val kind: NoteKind, val suit: Suit? = null, val points: Int = 0)
+/** [card]: koz 9'u değişiminde alınan açık koz kartı (balonda gösterilir). */
+data class Note(val seat: Int, val kind: NoteKind, val suit: Suit? = null, val points: Int = 0, val card: Card? = null)
 
 /**
  * Elin nasıl bittiği; sonuç penceresinde açıklanır. CALLED: "Dur – 66!" dendi.
@@ -241,7 +242,7 @@ object Engine {
         return state.copy(
             hands = hands,
             stock = state.stock.dropLast(1) + nine,
-            note = Note(seat, NoteKind.EXCHANGE),
+            note = Note(seat, NoteKind.EXCHANGE, card = faceUp),
         )
     }
 

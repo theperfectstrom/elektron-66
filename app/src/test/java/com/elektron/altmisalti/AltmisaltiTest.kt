@@ -594,6 +594,27 @@ class AltmisaltiTest {
     }
 
     @Test
+    fun exchangeAnnouncementShowsGivenNineAndTakenCard() {
+        val exchanged = state(human = listOf(sA), bot = listOf(s9)).copy(note = Note(BOT_SEAT, NoteKind.EXCHANGE, card = hA))
+        val shown = announcement(exchanged)
+        assertEquals("Ayşe koz 9'unu değiştirdi", shown?.title)
+        assertEquals(h9 to hA, shown?.exchange)
+    }
+
+    @Test
+    fun opponentPointsShowPendingMarriage() {
+        val botMarried = Engine.playCard(state(human = listOf(d9, cJ, s9), bot = listOf(sK, sQ, dJ), turn = BOT_SEAT), sQ)
+        assertEquals("0 (+20)", pointsText(botMarried, BOT_SEAT))
+        assertEquals("0", pointsText(botMarried, HUMAN_SEAT))
+    }
+
+    @Test
+    fun opponentPointsSettingIsStored() {
+        assertTrue(parseSettings(null, null, null, null, null).showOpponentPoints)
+        assertFalse(parseSettings(null, null, null, null, null, showOpponentPoints = false).showOpponentPoints)
+    }
+
+    @Test
     fun newSettingsAreStoredAndOutOfRangeFallsBack() {
         val stored = parseSettings(null, null, null, null, null, rulesName = "CALL", messageSeconds = 6, showScoreOnTable = false)
         assertEquals(RuleSet.CALL, stored.rules)

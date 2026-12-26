@@ -39,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,11 +88,16 @@ private val TEXT_LARGE = 22.sp
 private val TEXT_NORMAL = 18.sp
 private val TEXT_SMALL = 16.sp
 private val MENU_ICON_SIZE = 56.dp
+private val TOP_BAR_GAP = 8.dp
+private val MENU_BOTTOM_SPACE = 56.dp
 private val TRUMP_LABEL_TEXT = 26.sp
 private val TRUMP_SYMBOL_TEXT = 46.sp
 private val MENU_ICON_TEXT = 34.sp
 private val DIALOG_CARD_WIDTH = 90.dp
-private val BALLOON_CARD_WIDTH = 64.dp
+// Duyuru kartları: iki kart ve "+40" dar ekranda yan yana sığsın.
+private const val ANNOUNCE_CARD_WIDTH_RATIO = 0.28f
+private const val ANNOUNCE_CARD_HEIGHT_RATIO = 0.24f
+private val ANNOUNCE_TITLE_TEXT = 30.sp
 private val AVATAR_SIZE = 56.dp
 private val BALLOON_BORDER = 2.dp
 private const val FELT_LIGHT = 0.12f
@@ -109,13 +115,13 @@ private const val TABLE_CARD_WIDTH_RATIO = 0.28f
 private const val TABLE_CARD_HEIGHT_RATIO = 0.36f
 private const val STOCK_SCALE = 0.85f
 private const val TRUMP_PEEK = 0.55f
-private const val PILE_SCALE = 0.75f
+private const val PILE_SCALE = 0.55f
 private const val TRICK_SPREAD = 0.32f
 private const val TRICK_DROP = 0.12f
 private const val TRICK_TILT = 6f
 private val PILE_LAYER_OFFSET = 3.dp
 private const val MAX_PILE_LAYERS = 4
-private const val PILE_VERTICAL_SHIFT = 0.95f
+private val PILE_LABEL_HEIGHT = 44.dp
 private const val TRICK_LABEL_MS = 1200L
 private const val ILLEGAL_HINT_MAX_SECONDS = 3
 
@@ -163,7 +169,7 @@ fun GameScreen(
                 .navigationBarsPadding()
                 .padding(6.dp),
         ) {
-            TopBar(state.trump, look.fourColor, onMenu = { showMenu = true })
+            TopBar(state, look.fourColor, settings.showScoreOnTable, onMenu = { showMenu = true })
             OpponentFan(state, look)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 TableMiddle(state, settings, look, motion)
@@ -176,7 +182,11 @@ fun GameScreen(
         RoundResultPopup(state, actions)
     }
     if (showMenu) {
-        ModalBottomSheet(onDismissRequest = { showMenu = false }) {
+        // Yarı açık durmasın: yarıdayken son satırlar gezinme çubuğunun altında kalıyordu.
+        ModalBottomSheet(
+            onDismissRequest = { showMenu = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             GameMenu(
                 state = state,
                 showScore = !settings.showScoreOnTable,
@@ -203,10 +213,12 @@ private fun feltBrush(base: Color): Brush =
     Brush.radialGradient(listOf(lerp(base, Color.White, FELT_LIGHT), base, lerp(base, Color.Black, FELT_DARK)))
 
 @Composable
-private fun TopBar(trump: Suit, fourColor: Boolean, onMenu: () -> Unit) {
+/** Solda menü, sağda skor ve koz: skor masada destenin üstünü kapatmasın diye burada. */
+private fun TopBar(state: GameState, fourColor: Boolean, showScore: Boolean, onMenu: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        // Alttaki rakip kartlarıyla arada boşluk kalsın: kutular kartlara değmesin.
+        modifier = Modifier.fillMaxWidth().padding(bottom = TOP_BAR_GAP),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
@@ -215,7 +227,12 @@ private fun TopBar(trump: Suit, fourColor: Boolean, onMenu: () -> Unit) {
         ) {
             Text("☰", color = Color.White, fontSize = MENU_ICON_TEXT)
         }
-        TrumpBadge(trump, fourColor)
+        if (showScore) {
+            ScoreBox(state, Modifier.weight(1f))
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        TrumpBadge(state.trump, fourColor)
     }
 }
 
@@ -281,22 +298,22 @@ private fun TurnArrow(up: Boolean, visible: Boolean, name: String? = null) {
     )
 }
 
-/** Masanın ortası: skor ve deste solda, atılan kartlar ortada, alınan eller sağda. */
+/** Masanın ortası: deste solda, atılan kartlar ortada, alınan eller sağda. */
 @Composable
 private fun TableMiddle(state: GameState, settings: GameSettings, look: CardLook, motion: CardMotion) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val unit = minOf(maxWidth * TABLE_CARD_WIDTH_RATIO, maxHeight * TABLE_CARD_HEIGHT_RATIO) *
             settings.tableCardSize.scale
         val textScale = settings.cardTextSize.scale
-        if (settings.showScoreOnTable) {
-            ScoreBox(state, Modifier.align(Alignment.TopStart))
+        if (settings.showOpponentPoints) {
+            PointsPill(state.botName, pointsText(state, BOT_SEAT), Modifier.align(Alignment.TopStart))
         }
         StockView(state, look, unit * STOCK_SCALE, textScale, Modifier.align(Alignment.CenterStart))
         TrickArea(state, look, motion, unit, textScale, Modifier.align(Alignment.Center))
+        // Rakibin aldıkları onun tarafında (üst), seninkiler senin tarafında (alt).
         val pileWidth = unit * PILE_SCALE
-        val shift = unit * PILE_VERTICAL_SHIFT
-        TrickPile(state, BOT_SEAT, look.back, pileWidth, Modifier.align(Alignment.CenterEnd).offset(y = -shift))
-        TrickPile(state, HUMAN_SEAT, look.back, pileWidth, Modifier.align(Alignment.CenterEnd).offset(y = shift))
+        TrickPile(state, BOT_SEAT, look.back, pileWidth, Modifier.align(Alignment.TopEnd))
+        TrickPile(state, HUMAN_SEAT, look.back, pileWidth, Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -309,17 +326,22 @@ private fun ScoreBox(state: GameState, modifier: Modifier) {
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ScoreColumn("Sen", state.scores[HUMAN_SEAT], highlight = false)
-            ScoreColumn(state.botName, state.scores[BOT_SEAT], highlight = state.turn == BOT_SEAT)
+        // Yan yana tek satır: kutu geniş ama alçak kalsın, alttaki rakip kartlarına değmesin.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScoreEntry("Sen", state.scores[HUMAN_SEAT], highlight = false)
+            ScoreEntry(state.botName, state.scores[BOT_SEAT], highlight = state.turn == BOT_SEAT)
         }
         Text("Hedef ${state.target}", color = HintColor, fontSize = TEXT_SMALL)
     }
 }
 
 @Composable
-private fun ScoreColumn(name: String, score: Int, highlight: Boolean) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun ScoreEntry(name: String, score: Int, highlight: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(name, color = if (highlight) Highlight else HintColor, fontSize = TEXT_SMALL, fontWeight = FontWeight.Bold)
         Text("$score", color = Color.White, fontSize = TEXT_LARGE, fontWeight = FontWeight.Bold)
     }
@@ -335,7 +357,7 @@ private fun StockView(state: GameState, look: CardLook, width: Dp, textScale: Fl
         state.stock.isEmpty() -> ""
         else -> "${state.stock.size}"
     }
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier) {
         Box(modifier = Modifier.size(width * TRUMP_PEEK + height, height)) {
             if (faceUp != null) {
                 CardFace(
@@ -352,7 +374,8 @@ private fun StockView(state: GameState, look: CardLook, width: Dp, textScale: Fl
                 CardBackView(look.back, Modifier.size(width, height))
             }
         }
-        Text(caption, color = HintColor, fontSize = TEXT_NORMAL)
+        // Sayı destenin tam altında: yerdeki kartlar kozun üstüne gelince bile görünsün.
+        Text(caption, color = HintColor, fontSize = TEXT_NORMAL, textAlign = TextAlign.Center, modifier = Modifier.width(width))
     }
 }
 
@@ -390,21 +413,29 @@ private fun TrickArea(
     }
 }
 
-/** Oyuncunun aldığı eller: yan yatmış kart yığını; el alınınca yanında "+puan" belirip kaybolur. */
+/**
+ * Oyuncunun aldığı eller: dik duran küçük kapalı deste (her el bir katman, en çok [MAX_PILE_LAYERS]).
+ * El alınınca altında "+puan" belirip kaybolur; yazıya ayrı yer ayrılır, kartın üstüne binmez.
+ */
 @Composable
 private fun TrickPile(state: GameState, seat: Int, back: CardBack, width: Dp, modifier: Modifier) {
-    val tricks = state.tricksWon[seat]
-    Box(modifier = modifier.size(width * CARD_ASPECT + PILE_LAYER_OFFSET * MAX_PILE_LAYERS, width * 1.4f)) {
-        repeat(minOf(tricks, MAX_PILE_LAYERS)) { layer ->
-            CardBackView(
-                back = back,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(x = PILE_LAYER_OFFSET * layer, y = -PILE_LAYER_OFFSET * layer)
-                    .size(width * CARD_ASPECT, width),
-            )
+    val layers = minOf(state.tricksWon[seat], MAX_PILE_LAYERS)
+    val stackSpread = PILE_LAYER_OFFSET * (MAX_PILE_LAYERS - 1)
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.size(width + stackSpread, width * CARD_ASPECT + stackSpread)) {
+            repeat(layers) { layer ->
+                CardBackView(
+                    back = back,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .offset(x = PILE_LAYER_OFFSET * layer, y = -PILE_LAYER_OFFSET * layer)
+                        .size(width, width * CARD_ASPECT),
+                )
+            }
         }
-        TrickPointsLabel(state, seat, Modifier.align(Alignment.BottomCenter))
+        Box(modifier = Modifier.height(PILE_LABEL_HEIGHT), contentAlignment = Alignment.Center) {
+            TrickPointsLabel(state, seat, Modifier)
+        }
     }
 }
 
@@ -422,8 +453,11 @@ private fun TrickPointsLabel(state: GameState, seat: Int, modifier: Modifier) {
         Text(
             text = "+${state.lastTrick.sumOf { it.points }}",
             color = Gold,
-            fontSize = TEXT_HUGE * 0.8f,
+            fontSize = TEXT_HUGE * 0.7f,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .background(PanelColor, RoundedCornerShape(12.dp))
+                .padding(horizontal = 8.dp),
         )
     }
 }
@@ -436,15 +470,7 @@ private fun BottomBar(state: GameState, actions: GameActions) {
         modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_MIN_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .background(PanelColor, RoundedCornerShape(50))
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Puan ", color = HintColor, fontSize = TEXT_NORMAL)
-            Text(myPointsText(state), color = Color.White, fontSize = TEXT_LARGE, fontWeight = FontWeight.Bold)
-        }
+        PointsPill("Puan", pointsText(state, HUMAN_SEAT), Modifier)
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             TurnArrow(up = false, visible = humanTurn)
         }
@@ -458,6 +484,20 @@ private fun BottomBar(state: GameState, actions: GameActions) {
                 Text("Dur – 66!", fontSize = TEXT_LARGE, fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+/** Eldeki puan kutucuğu: altta senin, masanın sol üstünde (ayara bağlı) rakibin. */
+@Composable
+private fun PointsPill(label: String, points: String, modifier: Modifier) {
+    Row(
+        modifier = modifier
+            .background(PanelColor, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$label ", color = HintColor, fontSize = TEXT_NORMAL)
+        Text(points, color = Color.White, fontSize = TEXT_LARGE, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -604,35 +644,61 @@ private fun AnnouncementBalloon(state: GameState, look: CardLook, seconds: Int) 
         delay(seconds * MILLIS_PER_SECOND)
         visible = false
     }
-    val fromBot = announcement.seat == BOT_SEAT
-    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    // Duyurular kolay gözden kaçıyor: ekranın ortasında, kocaman kartlar ve iri yazıyla gösterilir.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val cardWidth = minOf(maxWidth * ANNOUNCE_CARD_WIDTH_RATIO, maxHeight * ANNOUNCE_CARD_HEIGHT_RATIO)
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier
-                .align(if (fromBot) Alignment.TopCenter else Alignment.BottomCenter)
-                .padding(top = if (fromBot) 150.dp else 0.dp, bottom = if (fromBot) 0.dp else 250.dp),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
         ) {
-            Balloon {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(fromBot, seatName(state, announcement.seat))
-                    val suit = announcement.suit
-                    if (suit != null) {
-                        listOf(RANK_KING, RANK_QUEEN).forEach { rank ->
-                            CardFace(
-                                card = Card(suit, rank),
-                                look = look,
-                                modifier = Modifier.size(BALLOON_CARD_WIDTH, BALLOON_CARD_WIDTH * CARD_ASPECT),
-                            )
-                        }
-                    }
-                    announcement.points?.let {
-                        Text("+$it", color = Gold, fontSize = TEXT_HUGE, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Text(announcement.title, color = Gold, fontSize = TEXT_LARGE, fontWeight = FontWeight.Bold)
+            AnnouncementContent(state, announcement, look, cardWidth)
+        }
+    }
+}
+
+/** Kim, ne oldu (iri başlık); altında ilgili kartlar: evlilikte papaz + kız ve puan, değişimde 9 ⇄ alınan kart. */
+@Composable
+private fun AnnouncementContent(state: GameState, announcement: Announcement, look: CardLook, cardWidth: Dp) {
+    val fromBot = announcement.seat == BOT_SEAT
+    Balloon {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(fromBot, seatName(state, announcement.seat))
+            Text(
+                text = announcement.title,
+                color = Gold,
+                fontSize = ANNOUNCE_TITLE_TEXT,
+                fontWeight = FontWeight.Bold,
+                lineHeight = ANNOUNCE_TITLE_TEXT,
+            )
+        }
+        val exchange = announcement.exchange
+        val suit = announcement.suit
+        if (exchange != null) {
+            val (given, taken) = exchange
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AnnouncedCard(given, if (fromBot) "Verdi" else "Verdin", look, cardWidth)
+                Text("⇄", color = Gold, fontSize = TEXT_HUGE * 1.3f, fontWeight = FontWeight.Bold)
+                AnnouncedCard(taken, if (fromBot) "Aldı" else "Aldın", look, cardWidth)
             }
+        } else if (suit != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(RANK_KING, RANK_QUEEN).forEach { rank -> AnnouncedCard(Card(suit, rank), null, look, cardWidth) }
+                announcement.points?.let {
+                    Text("+$it", color = Gold, fontSize = TEXT_HUGE * 1.3f, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnouncedCard(card: Card, caption: String?, look: CardLook, width: Dp) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CardFace(card = card, look = look, modifier = Modifier.size(width, width * CARD_ASPECT))
+        if (caption != null) {
+            Text(caption, color = Color.White, fontSize = TEXT_LARGE * 1.2f, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -755,7 +821,14 @@ private fun GameMenu(
         onDismiss()
         then()
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+    // Uzun menü küçük ekranda kaydırılır; son satır gezinme çubuğunun altında kalmaz.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp),
+    ) {
         if (showScore) {
             Text(
                 text = "Sen ${state.scores[HUMAN_SEAT]} – ${state.botName} ${state.scores[BOT_SEAT]}  ·  Hedef ${state.target}",
@@ -773,6 +846,8 @@ private fun GameMenu(
         MenuItem("⚙", "Ayarlar", "Zorluk, kurallar, kartlar, ses", onClick = close(actions.onOpenSettings))
         MenuItem("📖", "Kurallar", state.rules.label, onClick = close(onShowRules))
         MenuItem("⌂", "Ana menü", "Oyun kaldığı yerde bekler", onClick = close(actions.onHome))
+        // Alt sayfada gezinme çubuğu payı sıfır okunuyor (MIUI); son satır düğmelerin altında kalmasın.
+        Spacer(modifier = Modifier.height(MENU_BOTTOM_SPACE))
     }
 }
 

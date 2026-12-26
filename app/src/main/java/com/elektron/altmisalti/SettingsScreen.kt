@@ -151,6 +151,11 @@ fun SettingsScreen(
                 onChange(settings.copy(showScoreOnTable = it))
             }
         }
+        Section("Rakibin puanını göster", hint = "Rakibin bu eldeki puanı masanın sol üstünde görünür") {
+            Choices(listOf(true, false), settings.showOpponentPoints, { if (it) "Açık" else "Kapalı" }) {
+                onChange(settings.copy(showOpponentPoints = it))
+            }
+        }
         Section("Evlilik uyarısı", hint = "Papaz ya da kızı evliliğini boşa harcayacak şekilde atarken sorar") {
             Choices(listOf(true, false), settings.marriageWarning, { if (it) "Açık" else "Kapalı" }) {
                 onChange(settings.copy(marriageWarning = it))

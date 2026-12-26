@@ -11,6 +11,7 @@ enum class BotSpeed(val label: String, val moveDelayMs: Long, val trickPauseMs: 
     SLOW("Yavaş", moveDelayMs = 1700L, trickPauseMs = 2600L),
     NORMAL("Normal", moveDelayMs = 1100L, trickPauseMs = 1800L),
     FAST("Hızlı", moveDelayMs = 500L, trickPauseMs = 900L),
+    VERY_FAST("Çok hızlı", moveDelayMs = 250L, trickPauseMs = 500L),
 }
 
 /** Kaç oyun puanına oynanacağı; 66'da yaygın olan 7'dir. */
@@ -112,6 +113,8 @@ data class GameSettings(
     val messageSeconds: Int = DEFAULT_MESSAGE_SECONDS,
     /** Kapalıysa skor yalnızca menüde görünür; masada kartlara yer kalır. */
     val showScoreOnTable: Boolean = true,
+    /** Rakibin bu eldeki puanı masada görünür; kapalıysa yalnız kendi puanın görünür (sayarak oynamak isteyene). */
+    val showOpponentPoints: Boolean = true,
     /** Papaz ya da kız evliliği boşa harcayacak şekilde atılırken onay sorulur. */
     val marriageWarning: Boolean = true,
     /** Kart atma, el toplama ve kart çekme hareketleri; kapalıysa kartlar anında yer değiştirir. */
@@ -143,6 +146,7 @@ fun parseSettings(
     rulesName: String? = null,
     messageSeconds: Int? = null,
     showScoreOnTable: Boolean? = null,
+    showOpponentPoints: Boolean? = null,
 ): GameSettings {
     val defaults = GameSettings()
     return GameSettings(
@@ -163,6 +167,7 @@ fun parseSettings(
             ?.takeIf { it in MIN_MESSAGE_SECONDS..MAX_MESSAGE_SECONDS }
             ?: defaults.messageSeconds,
         showScoreOnTable = showScoreOnTable ?: defaults.showScoreOnTable,
+        showOpponentPoints = showOpponentPoints ?: defaults.showOpponentPoints,
         fourColorDeck = fourColorDeck ?: defaults.fourColorDeck,
         soundOn = soundOn ?: defaults.soundOn,
         vibrationOn = vibrationOn ?: defaults.vibrationOn,

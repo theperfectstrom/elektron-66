@@ -25,6 +25,7 @@ class SettingsStore(context: Context) {
         rulesName = prefs.getString(KEY_RULES, null),
         messageSeconds = if (prefs.contains(KEY_MESSAGE_SECONDS)) prefs.getInt(KEY_MESSAGE_SECONDS, 0) else null,
         showScoreOnTable = storedBoolean(KEY_SCORE_ON_TABLE),
+        showOpponentPoints = storedBoolean(KEY_OPPONENT_POINTS),
     )
 
     private fun storedBoolean(key: String): Boolean? =
@@ -51,6 +52,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_RULES, settings.rules.name)
             .putInt(KEY_MESSAGE_SECONDS, settings.messageSeconds)
             .putBoolean(KEY_SCORE_ON_TABLE, settings.showScoreOnTable)
+            .putBoolean(KEY_OPPONENT_POINTS, settings.showOpponentPoints)
             .apply()
     }
 
@@ -74,5 +76,6 @@ class SettingsStore(context: Context) {
         const val KEY_RULES = "kural_seti"
         const val KEY_MESSAGE_SECONDS = "mesaj_suresi"
         const val KEY_SCORE_ON_TABLE = "skor_masada"
+        const val KEY_OPPONENT_POINTS = "rakip_puani"
     }
 }
