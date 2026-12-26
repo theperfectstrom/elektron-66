@@ -98,6 +98,7 @@ private val DIALOG_CARD_WIDTH = 90.dp
 private const val ANNOUNCE_CARD_WIDTH_RATIO = 0.28f
 private const val ANNOUNCE_CARD_HEIGHT_RATIO = 0.24f
 private val ANNOUNCE_TITLE_TEXT = 30.sp
+private const val MARRIAGE_CARD_SHRINK = 0.8f
 private val AVATAR_SIZE = 56.dp
 private val BALLOON_BORDER = 2.dp
 private const val FELT_LIGHT = 0.12f
@@ -159,7 +160,7 @@ fun GameScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showLastTrick by remember { mutableStateOf(false) }
     var showRules by remember { mutableStateOf(false) }
-    val look = CardLook(settings.fourColorDeck, settings.cardFace, settings.cardBack)
+    val look = CardLook(settings.fourColorDeck, settings.cardFace, settings.cardBack, settings.cornerSize)
     val motion = CardMotion(settings.animationsOn, settings.speed.trickPauseMs)
     Box(modifier = Modifier.fillMaxSize().background(feltBrush(Color(settings.tableTheme.argb)))) {
         Column(
@@ -619,7 +620,7 @@ private fun RowHand(
                                 look = look,
                                 highlight = playable,
                                 dimmed = humanTurn && !playable,
-                                modifier = Modifier
+                                        modifier = Modifier
                                     .drawnCardMotion(motion)
                                     .size(cardWidth, cardHeight)
                                     .clickable(enabled = humanTurn) { onPlay(card) },
@@ -684,9 +685,18 @@ private fun AnnouncementContent(state: GameState, announcement: Announcement, lo
             }
         } else if (suit != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(RANK_KING, RANK_QUEEN).forEach { rank -> AnnouncedCard(Card(suit, rank), null, look, cardWidth) }
+                // İki kart ve "+40" dar ekranda yan yana sığsın: sayı alt satıra kaymasın.
+                val marriageCard = cardWidth * MARRIAGE_CARD_SHRINK
+                listOf(RANK_KING, RANK_QUEEN).forEach { rank -> AnnouncedCard(Card(suit, rank), null, look, marriageCard) }
                 announcement.points?.let {
-                    Text("+$it", color = Gold, fontSize = TEXT_HUGE * 1.3f, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "+$it",
+                        color = Gold,
+                        fontSize = TEXT_HUGE * 1.3f,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
         }
