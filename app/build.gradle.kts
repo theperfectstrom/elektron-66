@@ -11,8 +11,8 @@ android {
         applicationId = "com.elektron.altmisalti"
         minSdk = 21
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.16.0"
+        versionCode = 27
+        versionName = "1.17.0"
     }
 
     buildTypes {
