@@ -94,9 +94,10 @@ private val TRUMP_LABEL_TEXT = 26.sp
 private val TRUMP_SYMBOL_TEXT = 46.sp
 private val MENU_ICON_TEXT = 34.sp
 private val DIALOG_CARD_WIDTH = 90.dp
-// Duyuru kartları: iki kart ve "+40" dar ekranda yan yana sığsın.
-private const val ANNOUNCE_CARD_WIDTH_RATIO = 0.28f
-private const val ANNOUNCE_CARD_HEIGHT_RATIO = 0.24f
+// Duyuru kartları: iki kart ve "+40" dar ekranda yan yana sığsın; balon üstte durduğu için
+// masadaki kartlara inmeyecek kadar alçak kalsın.
+private const val ANNOUNCE_CARD_WIDTH_RATIO = 0.22f
+private const val ANNOUNCE_CARD_HEIGHT_RATIO = 0.18f
 private val ANNOUNCE_TITLE_TEXT = 30.sp
 private const val MARRIAGE_CARD_SHRINK = 0.8f
 private val AVATAR_SIZE = 56.dp
@@ -634,36 +635,44 @@ private fun RowHand(
 }
 
 /**
- * Evlilik, kapatma ve 9 değişimi kısa süreli bir balonla duyurulur: rakibinki üstte, seninki
- * elinin üstünde. Süre ayarlardan ("Mesajların ekranda kalma süresi").
+ * Evlilik, kapatma ve 9 değişimi kısa süreli bir balonla, ekranın üstünde duyurulur.
+ * Süre ayarlardan ("Mesajların ekranda kalma süresi"); dokununca hemen kapanır.
  */
 @Composable
 private fun AnnouncementBalloon(state: GameState, look: CardLook, seconds: Int) {
+    val note = state.note
     val announcement = announcement(state) ?: return
-    var visible by remember(state.note, state.played.size) { mutableStateOf(true) }
-    LaunchedEffect(state.note, state.played.size) {
+    // Yalnız yeni duyuruda açılır: kart atıldıkça yeniden belirip masayı örtmesin.
+    var visible by remember(note) { mutableStateOf(true) }
+    LaunchedEffect(note) {
         delay(seconds * MILLIS_PER_SECOND)
         visible = false
     }
-    // Duyurular kolay gözden kaçıyor: ekranın ortasında, kocaman kartlar ve iri yazıyla gösterilir.
+    // Ortada masadaki kartları ve desteden çekileni örtüyordu: üstte, rakibin kartlarının hizasında.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         val cardWidth = minOf(maxWidth * ANNOUNCE_CARD_WIDTH_RATIO, maxHeight * ANNOUNCE_CARD_HEIGHT_RATIO)
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp, start = 12.dp, end = 12.dp),
         ) {
-            AnnouncementContent(state, announcement, look, cardWidth)
+            AnnouncementContent(state, announcement, look, cardWidth, onDismiss = { visible = false })
         }
     }
 }
 
 /** Kim, ne oldu (iri başlık); altında ilgili kartlar: evlilikte papaz + kız ve puan, değişimde 9 ⇄ alınan kart. */
 @Composable
-private fun AnnouncementContent(state: GameState, announcement: Announcement, look: CardLook, cardWidth: Dp) {
+private fun AnnouncementContent(
+    state: GameState,
+    announcement: Announcement,
+    look: CardLook,
+    cardWidth: Dp,
+    onDismiss: () -> Unit,
+) {
     val fromBot = announcement.seat == BOT_SEAT
-    Balloon {
+    Balloon(modifier = Modifier.clickable(onClick = onDismiss)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(fromBot, seatName(state, announcement.seat))
             Text(
@@ -714,9 +723,9 @@ private fun AnnouncedCard(card: Card, caption: String?, look: CardLook, width: D
 }
 
 @Composable
-private fun Balloon(content: @Composable () -> Unit) {
+private fun Balloon(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .background(BalloonColor, RoundedCornerShape(24.dp))
             .border(BALLOON_BORDER, Gold, RoundedCornerShape(24.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp),
